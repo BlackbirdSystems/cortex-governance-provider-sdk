@@ -68,6 +68,11 @@ func TestValidateOAuth(t *testing.T) {
 	if err := qbSchema().ValidateOAuth(); err != nil {
 		t.Fatalf("good schema rejected: %v", err)
 	}
+	shared := qbSchema()
+	shared.Inputs[1].Type = BindingTypeSharedSecret
+	if err := shared.ValidateOAuth(); err != nil {
+		t.Fatalf("a shared secret is a sensitive client secret, rejected: %v", err)
+	}
 	if err := (*BindingSchema)(nil).ValidateOAuth(); err != nil {
 		t.Fatalf("nil schema rejected: %v", err)
 	}

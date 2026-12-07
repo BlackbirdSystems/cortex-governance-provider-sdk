@@ -49,6 +49,13 @@ def test_valid_schema_is_accepted_and_plain_schemas_are_unaffected():
     BindingSchema(inputs=[BindingInputSchema(name="api_key", source="settings", type="secret")])
 
 
+def test_a_shared_secret_is_a_sensitive_client_secret():
+    inputs = qb_inputs()
+    inputs[1].type = "shared_secret"
+    assert inputs[1].is_sensitive()
+    BindingSchema(inputs=inputs)
+
+
 @pytest.mark.parametrize(
     "mutate",
     [

@@ -18,7 +18,9 @@ DYNAMIC_PROVIDER_KEY_HEADER = "X-Cortex-Dynamic-Provider-Key"
 # at construction time.
 # ``multiselect`` is deprecated for new provider-backed choices. Use ``picker``
 # with ``PickerConfig(multiple=True)``; the legacy type remains wire-compatible.
-BindingType = Literal["", "bool", "number", "select", "multiselect", "picker", "secret"]
+# ``shared_secret`` is a secret the organization shares (an OAuth app's client
+# secret): stored encrypted like any secret, and settable on a role template.
+BindingType = Literal["", "bool", "number", "select", "multiselect", "picker", "secret", "shared_secret"]
 
 # Source of a secret whose value is the tenant's OAuth access token. Such an
 # input references its OAuth client in BindingInputSchema.oauth.
@@ -77,7 +79,8 @@ class BindingInputSchema(BaseModel):
     picker: "PickerConfig | None" = None
     # Where an admin may set this input. Empty means everywhere a plain setting
     # can be set: the tenant's own settings and a role template. ["tenant"]
-    # keeps it out of role templates. Secrets are never set on a role.
+    # keeps it out of role templates. A personal secret is never set on a role;
+    # a "shared_secret" is, unless limited to the tenant.
     scopes: list[str] = Field(default_factory=list)
     # Makes this secret's value the tenant's OAuth access token instead of a
     # pasted setting. Requires source == INPUT_SOURCE_OAUTH and type == "secret";
@@ -85,7 +88,7 @@ class BindingInputSchema(BaseModel):
     oauth: ProviderOAuthConfig | None = None
 
     def is_sensitive(self) -> bool:
-        return self.sensitive or self.hash or self.type == "secret"
+        return self.sensitive or self.hash or self.type in ("secret", "shared_secret")
 
 
 def _oauth_endpoint_ok(raw: str) -> bool:

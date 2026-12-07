@@ -48,6 +48,11 @@ const (
 	BindingTypeMultiSelect BindingType = "multiselect"
 	BindingTypePicker      BindingType = "picker"
 	BindingTypeSecret      BindingType = "secret"
+	// BindingTypeSharedSecret is a secret the organization shares rather than a
+	// person's own, such as an OAuth app's client secret. It is stored encrypted
+	// and hidden like any secret, and unlike a personal one it may be set on a
+	// role template, so everyone with the role gets it.
+	BindingTypeSharedSecret BindingType = "shared_secret"
 )
 
 type PickerConfig struct {
@@ -85,7 +90,8 @@ type BindingInputSchema struct {
 	// Scopes says where an admin may set this input. Empty means everywhere a
 	// plain setting can be set: the tenant's own settings and a role template,
 	// where every person with the role gets the value. List BindingScopeTenant
-	// alone to keep an input out of role templates. Secrets are never role-set.
+	// alone to keep an input out of role templates. A personal secret is never
+	// role-set; a BindingTypeSharedSecret is, unless limited to the tenant.
 	Scopes []BindingScope `json:"scopes,omitempty"`
 	// OAuth makes this secret's value the tenant's OAuth access token instead of
 	// a pasted setting. Source must be InputSourceOAuth and Type BindingTypeSecret;

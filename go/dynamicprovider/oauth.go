@@ -66,7 +66,7 @@ func (c Context) OAuthParam(inputName, key string) string {
 }
 
 func (i BindingInputSchema) isSensitive() bool {
-	return i.Sensitive || i.Secret || i.Hash || i.Type == BindingTypeSecret
+	return i.Sensitive || i.Secret || i.Hash || i.Type == BindingTypeSecret || i.Type == BindingTypeSharedSecret
 }
 
 // reservedAuthorizationParams are consent URL parameters the host sets itself.
