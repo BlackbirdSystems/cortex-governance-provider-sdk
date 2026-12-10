@@ -170,6 +170,9 @@ class DynamicProviderContext(BaseModel):
     # the current access token of any OAuth-backed secret.
     secrets: dict[str, str] = Field(default_factory=dict)
     oauth_params: dict[str, dict[str, str]] = Field(default_factory=dict)
+    # The caller's Accept-Language ("es-MX,es;q=0.9"): a preference for wording
+    # user-facing text, never an authority.
+    accept_language: str = ""
 
     def oauth_param(self, input_name: str, key: str) -> str:
         """A value the upstream returned when the tenant connected the named

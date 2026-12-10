@@ -155,6 +155,9 @@ type Context struct {
 	// OAuthParams holds, per OAuth-backed input name, the non-secret values the
 	// upstream returned when the tenant connected (QuickBooks' realmId).
 	OAuthParams map[string]map[string]string `json:"oauth_params,omitempty"`
+	// AcceptLanguage is the caller's Accept-Language ("es-MX,es;q=0.9"). Use it
+	// to word user-facing text; it is a preference, never an authority.
+	AcceptLanguage string `json:"accept_language,omitempty"`
 }
 type PickerOperation string
 
