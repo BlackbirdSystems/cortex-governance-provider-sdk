@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/hmac"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -91,7 +92,9 @@ func (s *Server) routes() http.Handler {
 		s.writeText(w, r, http.StatusOK, "ok")
 	})
 	mux.HandleFunc("/v1/provider/meta", func(w http.ResponseWriter, r *http.Request) {
-		s.writeJSON(w, r, s.Meta)
+		meta := s.Meta
+		meta.DownloadOffset = true
+		s.writeJSON(w, r, meta)
 	})
 	mux.HandleFunc("/v1/provider/tools", func(w http.ResponseWriter, r *http.Request) {
 		s.writeJSON(w, r, ToolsResponse{Tools: s.Callbacks.Tools()})
@@ -293,10 +296,29 @@ func (s *Server) wrapFetchDownload(w http.ResponseWriter, r *http.Request) {
 		s.writeError(w, r, http.StatusNotFound, "fetch-download not implemented")
 		return
 	}
+	offset := input.Offset
+	input.Offset = 0
 	output, err := s.Callbacks.FetchDownload(input)
 	if err != nil {
 		s.writeError(w, r, http.StatusBadRequest, err.Error())
 		return
+	}
+	if offset > 0 {
+		slog.Info("Dynamic provider applying download offset to fetch-download response",
+			slog.String("provider", s.Meta.Name),
+			slog.String("resource_id", input.Download.ResourceID),
+			slog.Int64("offset", offset),
+		)
+		content, err := base64.StdEncoding.DecodeString(output.ContentBase64)
+		if err != nil {
+			s.writeError(w, r, http.StatusBadGateway, fmt.Sprintf("decode content: %v", err))
+			return
+		}
+		if offset > int64(len(content)) {
+			s.writeError(w, r, http.StatusRequestedRangeNotSatisfiable, offsetPastEnd(offset, int64(len(content))))
+			return
+		}
+		output.ContentBase64 = base64.StdEncoding.EncodeToString(content[offset:])
 	}
 	s.writeJSON(w, r, output)
 }

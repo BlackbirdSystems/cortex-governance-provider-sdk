@@ -339,6 +339,11 @@ class DelegatedDownload(BaseModel):
 class FetchDownloadInput(BaseModel):
     context: DynamicProviderContext = Field(default_factory=DynamicProviderContext)
     download: DelegatedDownload
+    # The byte of the content the caller wants to start from: a governed download
+    # URL's pos parameter, and what an HTTP Range request is counted from. The SDK
+    # applies it for every provider, so a fetch_download callback always sees 0 and
+    # returns the whole content. An offset past the end is answered with a 416.
+    offset: int = 0
 
 
 class FetchDownloadOutput(BaseModel):

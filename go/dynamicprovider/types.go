@@ -26,6 +26,9 @@ type Meta struct {
 	BindingSchema    *BindingSchema       `json:"binding_schema,omitempty"`
 	ExecuteTimeoutMS int                  `json:"execute_timeout_ms,omitempty"`
 	Capabilities     []ProviderCapability `json:"capabilities,omitempty"`
+	// DownloadOffset is set by the SDK, not by providers. It tells the host this
+	// provider's downloads honour an offset (see FetchDownloadInput.Offset).
+	DownloadOffset bool `json:"download_offset,omitempty"`
 }
 
 // BindingType is a closed set of shapes a BindingInputSchema value can take.
@@ -342,6 +345,13 @@ type IsAvailableInput struct {
 type FetchDownloadInput struct {
 	Context  Context           `json:"context"`
 	Download DelegatedDownload `json:"download"`
+	// Offset is the byte of the content the caller wants to start from: a
+	// governed download URL's pos parameter, and what an HTTP Range request is
+	// counted from. It is sent on both fetch-download and stream-download and the
+	// SDK applies it for every provider, so a FetchDownload or StreamDownload
+	// callback always sees 0 and returns the whole content. An offset past the
+	// end of the content is answered with a 416.
+	Offset int64 `json:"offset,omitempty"`
 }
 
 type FetchDownloadOutput struct {

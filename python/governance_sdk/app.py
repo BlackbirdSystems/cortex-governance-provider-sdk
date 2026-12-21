@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import contextvars
 import inspect
 import os
@@ -127,6 +128,8 @@ class DynamicProviderApp:
                 "protocol_version": PROTOCOL_VERSION,
                 "display_name": self.display_name,
                 "description": self.description,
+                # Tells the host the SDK applies a download offset (see fetch-download).
+                "download_offset": True,
             }
             if self.binding_schema is not None:
                 meta["binding_schema"] = self.binding_schema.model_dump(exclude_none=True)
@@ -203,7 +206,18 @@ class DynamicProviderApp:
 
         @self.fastapi.post("/v1/provider/fetch-download", response_model=FetchDownloadOutput)
         def provider_fetch_download(payload: FetchDownloadInput) -> FetchDownloadOutput:
-            return self.fetch_download(payload)
+            offset, payload.offset = payload.offset, 0
+            output = self.fetch_download(payload)
+            if offset <= 0:
+                return output
+            content = base64.b64decode(output.content_base64)
+            if offset > len(content):
+                raise HTTPException(
+                    status_code=416,
+                    detail=f"offset {offset} is past the end of the content ({len(content)} bytes)",
+                )
+            output.content_base64 = base64.b64encode(content[offset:]).decode("ascii")
+            return output
 
     def tool(self, fn: Callable[..., Any]) -> Callable[..., Any]:
         return self.mcp.tool(fn)

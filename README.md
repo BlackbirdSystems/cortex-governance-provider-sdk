@@ -46,6 +46,23 @@ Both examples are intentionally thin and only implement provider-specific behavi
 - multi-attribute binding envelopes
 - binding schema declaration for admin discovery
 
+## Positioned and ranged downloads
+
+A delegated governed download URL accepts `&pos=<byte offset>` and standard HTTP
+`Range` requests; the host answers `Range` from the content, counted from `pos`.
+
+The host passes `pos` to the provider as `offset`, a plain request param on both
+`fetch-download` and `stream-download`. The SDK applies it for every provider:
+`fetch-download` returns the content from the offset, and `stream-download` seeks
+(when the stream is an `io.Seeker`) or reads past the skipped bytes. A provider's
+`FetchDownload` / `StreamDownload` callback always sees an offset of 0 and returns
+the whole content, so there is nothing to implement. An offset equal to the
+length is an empty tail; one past it is a 416.
+
+The SDK declares this in its meta (`download_offset`). A provider built on an
+older SDK does not, so the host asks it for the whole content and drops the
+leading bytes itself, which gives the same result.
+
 ## Approval card context
 
 When one of a provider's actions needs the user's approval, the card shows the
