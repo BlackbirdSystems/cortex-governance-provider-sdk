@@ -359,3 +359,11 @@ type FetchDownloadOutput struct {
 	ContentType   string `json:"content_type,omitempty"`
 	Filename      string `json:"filename,omitempty"`
 }
+
+// RangeNotSatisfiableBody is the JSON body of the 416 a provider answers when a
+// download offset lies past the end of its content. The length is in the signed
+// body so the host can answer its own client with Content-Range: bytes */<length>.
+type RangeNotSatisfiableBody struct {
+	Message       string `json:"message"`
+	ContentLength int64  `json:"content_length"`
+}

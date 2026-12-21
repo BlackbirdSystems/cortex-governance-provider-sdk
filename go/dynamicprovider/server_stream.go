@@ -89,7 +89,7 @@ func (s *Server) wrapStreamDownload(w http.ResponseWriter, r *http.Request) {
 		)
 		switch length, err := skipToOffset(stream, offset); {
 		case errors.Is(err, errOffsetPastEnd):
-			s.writeError(w, r, http.StatusRequestedRangeNotSatisfiable, offsetPastEnd(offset, length))
+			s.writeRangeNotSatisfiable(w, r, offset, length)
 			return
 		case err != nil:
 			s.writeError(w, r, http.StatusBadGateway, fmt.Sprintf("apply offset: %v", err))

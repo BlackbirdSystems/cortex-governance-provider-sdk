@@ -10,6 +10,7 @@ from typing import Any, Awaitable, Callable
 
 import uvicorn
 from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.responses import JSONResponse
 from fastmcp import FastMCP
 
 from .models import (
@@ -212,9 +213,12 @@ class DynamicProviderApp:
                 return output
             content = base64.b64decode(output.content_base64)
             if offset > len(content):
-                raise HTTPException(
+                return JSONResponse(
                     status_code=416,
-                    detail=f"offset {offset} is past the end of the content ({len(content)} bytes)",
+                    content={
+                        "message": f"offset {offset} is past the end of the content ({len(content)} bytes)",
+                        "content_length": len(content),
+                    },
                 )
             output.content_base64 = base64.b64encode(content[offset:]).decode("ascii")
             return output

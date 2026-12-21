@@ -315,7 +315,7 @@ func (s *Server) wrapFetchDownload(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if offset > int64(len(content)) {
-			s.writeError(w, r, http.StatusRequestedRangeNotSatisfiable, offsetPastEnd(offset, int64(len(content))))
+			s.writeRangeNotSatisfiable(w, r, offset, int64(len(content)))
 			return
 		}
 		output.ContentBase64 = base64.StdEncoding.EncodeToString(content[offset:])
@@ -337,6 +337,22 @@ func (s *Server) writeError(w http.ResponseWriter, r *http.Request, status int, 
 		slog.String("error", msg),
 	)
 	s.writeSigned(w, r, status, "text/plain; charset=utf-8", []byte(msg+"\n"))
+}
+
+// writeRangeNotSatisfiable answers a download offset past the end of content that
+// is length bytes long.
+func (s *Server) writeRangeNotSatisfiable(w http.ResponseWriter, r *http.Request, offset, length int64) {
+	message := offsetPastEnd(offset, length)
+	slog.Error("governance provider error response",
+		slog.String("path", r.URL.Path),
+		slog.Int("status", http.StatusRequestedRangeNotSatisfiable),
+		slog.String("error", message),
+	)
+	data, err := json.Marshal(RangeNotSatisfiableBody{Message: message, ContentLength: length})
+	if err != nil {
+		panic(err)
+	}
+	s.writeSigned(w, r, http.StatusRequestedRangeNotSatisfiable, "application/json", data)
 }
 
 func (s *Server) writeJSON(w http.ResponseWriter, r *http.Request, body interface{}) {

@@ -230,9 +230,11 @@ func TestFetchDownloadAppliesTheOffsetForEveryProvider(t *testing.T) {
 	if resp := postOffset(server, server.wrapFetchDownload, "/v1/provider/fetch-download", 16); resp.StatusCode != http.StatusOK {
 		t.Fatalf("an offset at the end is an empty tail, got %d", resp.StatusCode)
 	}
-	if resp := postOffset(server, server.wrapFetchDownload, "/v1/provider/fetch-download", 17); resp.StatusCode != http.StatusRequestedRangeNotSatisfiable {
-		t.Fatalf("an offset past the end should be 416, got %d", resp.StatusCode)
+	past := postOffset(server, server.wrapFetchDownload, "/v1/provider/fetch-download", 17)
+	if past.StatusCode != http.StatusRequestedRangeNotSatisfiable {
+		t.Fatalf("an offset past the end should be 416, got %d", past.StatusCode)
 	}
+	assertRangeNotSatisfiableCarriesLength(t, past, int64(len(offsetTestContent)))
 }
 
 func TestStreamDownloadAppliesTheOffsetForEveryProvider(t *testing.T) {
@@ -261,8 +263,24 @@ func TestStreamDownloadAppliesTheOffsetForEveryProvider(t *testing.T) {
 		if resp := postOffset(server, server.wrapStreamDownload, "/v1/provider/stream-download", 16); resp.StatusCode != http.StatusOK {
 			t.Fatalf("%s: an offset at the end is an empty tail, got %d", name, resp.StatusCode)
 		}
-		if resp := postOffset(server, server.wrapStreamDownload, "/v1/provider/stream-download", 17); resp.StatusCode != http.StatusRequestedRangeNotSatisfiable {
-			t.Fatalf("%s: an offset past the end should be 416, got %d", name, resp.StatusCode)
+		past := postOffset(server, server.wrapStreamDownload, "/v1/provider/stream-download", 17)
+		if past.StatusCode != http.StatusRequestedRangeNotSatisfiable {
+			t.Fatalf("%s: an offset past the end should be 416, got %d", name, past.StatusCode)
 		}
+		assertRangeNotSatisfiableCarriesLength(t, past, int64(len(offsetTestContent)))
+	}
+}
+
+// assertRangeNotSatisfiableCarriesLength checks that a 416 reports how long the
+// content is, in its body, which the response signature covers.
+func assertRangeNotSatisfiableCarriesLength(t *testing.T, resp *http.Response, want int64) {
+	t.Helper()
+	defer resp.Body.Close()
+	var body RangeNotSatisfiableBody
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		t.Fatalf("a 416 should carry a JSON body: %v", err)
+	}
+	if body.ContentLength != want || body.Message == "" {
+		t.Fatalf("416 body = %+v, want content_length %d and a message", body, want)
 	}
 }

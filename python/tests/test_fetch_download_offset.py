@@ -76,7 +76,10 @@ def test_the_sdk_applies_the_offset_so_the_callback_sees_zero():
 def test_an_offset_at_the_end_is_an_empty_tail_and_past_it_is_416():
     client = make_client([])
     assert base64.b64decode(post(client, 16).json()["content_base64"]) == b""
-    assert post(client, 17).status_code == 416
+    past = post(client, 17)
+    assert past.status_code == 416
+    assert past.json()["content_length"] == 16
+    assert "past the end" in past.json()["message"]
 
 
 def test_meta_tells_the_host_downloads_honour_an_offset():

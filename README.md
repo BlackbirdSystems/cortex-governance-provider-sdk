@@ -57,7 +57,9 @@ The host passes `pos` to the provider as `offset`, a plain request param on both
 (when the stream is an `io.Seeker`) or reads past the skipped bytes. A provider's
 `FetchDownload` / `StreamDownload` callback always sees an offset of 0 and returns
 the whole content, so there is nothing to implement. An offset equal to the
-length is an empty tail; one past it is a 416.
+length is an empty tail; one past it is a 416 whose signed JSON body carries
+`message` and `content_length`, so the host can answer with
+`Content-Range: bytes */<length>`.
 
 The SDK declares this in its meta (`download_offset`). A provider built on an
 older SDK does not, so the host asks it for the whole content and drops the
