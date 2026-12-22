@@ -27,6 +27,11 @@ type ProviderOAuthConfig struct {
 	// AuthorizationParams are extra consent URL parameters some providers need
 	// before they issue a refresh token (for example access_type=offline).
 	AuthorizationParams map[string]string `json:"authorization_params,omitempty"`
+	// RefreshTokenTTLSeconds and RefreshTokenSliding say how long the provider's
+	// refresh tokens are expected to live when the provider does not report it.
+	// Advisory: it never stops a refresh. 0 means unknown.
+	RefreshTokenTTLSeconds int64 `json:"refresh_token_ttl_seconds,omitempty"`
+	RefreshTokenSliding    bool  `json:"refresh_token_sliding,omitempty"`
 	// ClientIDInput names the input holding the tenant's OAuth client id.
 	ClientIDInput string `json:"client_id_input"`
 	// ClientSecretInput optionally names the (sensitive) input holding the
