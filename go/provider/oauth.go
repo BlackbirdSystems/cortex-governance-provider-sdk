@@ -1,4 +1,4 @@
-package dynamicprovider
+package provider
 
 import (
 	"errors"

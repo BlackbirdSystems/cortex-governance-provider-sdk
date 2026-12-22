@@ -2,7 +2,7 @@
 
 This is a thin Go example provider for the dynamic governance HTTP-over-UDS contract.
 
-It uses the reusable SDK runtime in `go/dynamicprovider`, so the example only contains provider-specific tool, grant, and resource logic.
+It uses the reusable SDK runtime in `go/provider`, so the example only contains provider-specific tool, grant, and resource logic.
 
 ## Run
 
