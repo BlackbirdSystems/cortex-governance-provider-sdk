@@ -1,6 +1,8 @@
-package dynamicprovider
+package provider
 
 import (
+	"slices"
+
 	"github.com/mark3labs/mcp-go/mcp"
 )
 
@@ -26,6 +28,9 @@ type Meta struct {
 	BindingSchema    *BindingSchema       `json:"binding_schema,omitempty"`
 	ExecuteTimeoutMS int                  `json:"execute_timeout_ms,omitempty"`
 	Capabilities     []ProviderCapability `json:"capabilities,omitempty"`
+	// Version is the provider's own version; the host records it on the binding
+	// schema it signs when the schema carries none.
+	Version string `json:"version,omitempty"`
 	// DownloadOffset is set by the SDK, not by providers. It tells the host this
 	// provider's downloads honour an offset (see FetchDownloadInput.Offset).
 	DownloadOffset bool `json:"download_offset,omitempty"`
@@ -90,6 +95,10 @@ type BindingInputSchema struct {
 	Picker       *PickerConfig `json:"picker,omitempty"`
 	// Label is the optional human-readable name configuration UIs show.
 	Label string `json:"label,omitempty"`
+	// Group is an optional UI grouping hint: configuration UIs may render inputs
+	// that share a non-empty Group under a common sub-heading. Purely cosmetic:
+	// it is never persisted in settings and never affects binding synthesis.
+	Group string `json:"group,omitempty"`
 	// Scopes says where an admin may set this input. Empty means everywhere a
 	// plain setting can be set: the tenant's own settings and a role template,
 	// where every person with the role gets the value. List BindingScopeTenant
@@ -139,9 +148,17 @@ type ProviderActionPolicy struct {
 	ApprovalScopeFields  []string                   `json:"approval_scope_fields,omitempty"`
 }
 
+// HasScope reports whether the input may be set at the given scope. An input
+// that declares none may be set at every scope.
+func (i BindingInputSchema) HasScope(scope BindingScope) bool {
+	return len(i.Scopes) == 0 || slices.Contains(i.Scopes, scope)
+}
+
 type BindingSchema struct {
 	Inputs  []BindingInputSchema   `json:"inputs,omitempty"`
 	Actions []ProviderActionPolicy `json:"actions,omitempty"`
+	// Version stamps the schema; the host fills it from Meta.Version when empty.
+	Version string `json:"version,omitempty"`
 }
 
 type TenantPolicy struct {

@@ -1,4 +1,4 @@
-package dynamicprovider
+package provider
 
 import (
 	"crypto/hmac"
@@ -41,6 +41,16 @@ func SignResponseDigest(method, path, timestamp string, statusCode int, digestHe
 
 func VerifyRequestSignature(method, path, timestamp string, body []byte, signature string, secret []byte) bool {
 	expected := SignRequest(method, path, timestamp, body, secret)
+	return hmac.Equal([]byte(signature), []byte(expected))
+}
+
+func VerifyResponseSignature(method, path, timestamp string, statusCode int, body []byte, signature string, secret []byte) bool {
+	expected := SignResponse(method, path, timestamp, statusCode, body, secret)
+	return hmac.Equal([]byte(signature), []byte(expected))
+}
+
+func VerifyResponseSignatureDigest(method, path, timestamp string, statusCode int, digestHex, signature string, secret []byte) bool {
+	expected := SignResponseDigest(method, path, timestamp, statusCode, digestHex, secret)
 	return hmac.Equal([]byte(signature), []byte(expected))
 }
 

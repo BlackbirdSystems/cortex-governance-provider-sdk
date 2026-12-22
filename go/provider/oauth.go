@@ -1,4 +1,4 @@
-package dynamicprovider
+package provider
 
 import (
 	"errors"
@@ -27,6 +27,11 @@ type ProviderOAuthConfig struct {
 	// AuthorizationParams are extra consent URL parameters some providers need
 	// before they issue a refresh token (for example access_type=offline).
 	AuthorizationParams map[string]string `json:"authorization_params,omitempty"`
+	// RefreshTokenTTLSeconds and RefreshTokenSliding say how long the provider's
+	// refresh tokens are expected to live when the provider does not report it.
+	// Advisory: it never stops a refresh. 0 means unknown.
+	RefreshTokenTTLSeconds int64 `json:"refresh_token_ttl_seconds,omitempty"`
+	RefreshTokenSliding    bool  `json:"refresh_token_sliding,omitempty"`
 	// ClientIDInput names the input holding the tenant's OAuth client id.
 	ClientIDInput string `json:"client_id_input"`
 	// ClientSecretInput optionally names the (sensitive) input holding the
@@ -69,10 +74,36 @@ func (i BindingInputSchema) isSensitive() bool {
 	return i.Sensitive || i.Secret || i.Hash || i.Type == BindingTypeSecret || i.Type == BindingTypeSharedSecret
 }
 
-// reservedAuthorizationParams are consent URL parameters the host sets itself.
-var reservedAuthorizationParams = map[string]bool{
+// ReservedAuthorizationParams are consent URL parameters the host sets itself;
+// a configured extra parameter may never override them.
+var ReservedAuthorizationParams = map[string]bool{
 	"response_type": true, "client_id": true, "redirect_uri": true, "state": true,
 	"code_challenge": true, "code_challenge_method": true, "scope": true,
+}
+
+// ValidateAuthorizationParams rejects extra authorization parameters that would
+// override a protocol parameter.
+func ValidateAuthorizationParams(params map[string]string) error {
+	for k := range params {
+		if k == "" || ReservedAuthorizationParams[k] {
+			return fmt.Errorf("authorization_params may not set %q", k)
+		}
+	}
+	return nil
+}
+
+// OAuthInputs returns the OAuth-backed secret inputs of a schema.
+func (s *BindingSchema) OAuthInputs() []BindingInputSchema {
+	if s == nil {
+		return nil
+	}
+	var out []BindingInputSchema
+	for _, input := range s.Inputs {
+		if input.OAuth != nil {
+			out = append(out, input)
+		}
+	}
+	return out
 }
 
 func oauthEndpointOK(raw string) bool {
@@ -121,10 +152,11 @@ func (s *BindingSchema) ValidateOAuth() error {
 		default:
 			return fmt.Errorf("input %q: oauth token_auth_method must be basic or post", input.Name)
 		}
-		for k := range cfg.AuthorizationParams {
-			if k == "" || reservedAuthorizationParams[k] {
-				return fmt.Errorf("input %q: authorization_params may not set %q", input.Name, k)
-			}
+		if err := ValidateAuthorizationParams(cfg.AuthorizationParams); err != nil {
+			return fmt.Errorf("input %q: %w", input.Name, err)
+		}
+		if cfg.RefreshTokenTTLSeconds < 0 {
+			return fmt.Errorf("input %q: oauth refresh_token_ttl_seconds cannot be negative", input.Name)
 		}
 		clientID, ok := byName[cfg.ClientIDInput]
 		if !ok || clientID.OAuth != nil {

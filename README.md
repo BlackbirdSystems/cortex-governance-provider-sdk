@@ -81,12 +81,12 @@ Go:
 
 ```go
 Callbacks{
-	ApprovalPreview: func(in dynamicprovider.ApprovalPreviewInput) (dynamicprovider.ApprovalPreviewOutput, error) {
+	ApprovalPreview: func(in provider.ApprovalPreviewInput) (provider.ApprovalPreviewOutput, error) {
 		original, err := fetchMessage(in.Context, in.Request.Params["message_id"])
 		if err != nil {
-			return dynamicprovider.ApprovalPreviewOutput{}, err // logged by the host; card shows the ID
+			return provider.ApprovalPreviewOutput{}, err // logged by the host; card shows the ID
 		}
-		return dynamicprovider.ApprovalPreviewOutput{Rows: []dynamicprovider.ApprovalPreviewRow{
+		return provider.ApprovalPreviewOutput{Rows: []provider.ApprovalPreviewRow{
 			{Label: "Replying to " + original.Sender, Value: original.Text, Replaces: "/params/message_id"},
 		}}, nil
 	},
@@ -128,10 +128,10 @@ so each tenant uses its own OAuth app. The `oauth` block points at them by name.
 Go:
 
 ```go
-schema := &dynamicprovider.BindingSchema{Inputs: []dynamicprovider.BindingInputSchema{
+schema := &provider.BindingSchema{Inputs: []provider.BindingInputSchema{
 	{Name: "client_id", Source: "settings", Label: "Client ID", Required: true},
-	{Name: "client_secret", Source: "settings", Type: dynamicprovider.BindingTypeSecret},
-	dynamicprovider.OAuthSecretInput("access_token", "QuickBooks", "Connect your company", dynamicprovider.ProviderOAuthConfig{
+	{Name: "client_secret", Source: "settings", Type: provider.BindingTypeSecret},
+	provider.OAuthSecretInput("access_token", "QuickBooks", "Connect your company", provider.ProviderOAuthConfig{
 		AuthorizationEndpoint: "https://appcenter.intuit.com/connect/oauth2",
 		TokenEndpoint:         "https://oauth.platform.intuit.com/oauth2/v1/tokens/bearer",
 		Scopes:                "com.intuit.quickbooks.accounting",

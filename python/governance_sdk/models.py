@@ -52,6 +52,10 @@ class ProviderOAuthConfig(BaseModel):
     # Extra consent URL parameters some providers need before they issue a
     # refresh token (for example access_type=offline).
     authorization_params: dict[str, str] = Field(default_factory=dict)
+    # How long the provider's refresh tokens are expected to live when it does
+    # not report it. Advisory: it never stops a refresh. 0 means unknown.
+    refresh_token_ttl_seconds: int = 0
+    refresh_token_sliding: bool = False
     # Name of the input holding the tenant's OAuth client id.
     client_id_input: str
     # Optional name of the sensitive input holding the client secret.
@@ -66,6 +70,9 @@ class OAuthNotConnectedError(LookupError):
 class BindingInputSchema(BaseModel):
     name: str
     label: str = ""
+    # Optional UI grouping hint: inputs sharing a non-empty group render under a
+    # common sub-heading. Cosmetic; never persisted and never affects binding.
+    group: str = ""
     description: str = ""
     source: str
     claim: str = ""

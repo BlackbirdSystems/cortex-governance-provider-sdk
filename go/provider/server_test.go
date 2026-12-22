@@ -1,4 +1,4 @@
-package dynamicprovider
+package provider
 
 import (
 	"bytes"
@@ -282,5 +282,17 @@ func assertRangeNotSatisfiableCarriesLength(t *testing.T, resp *http.Response, w
 	}
 	if body.ContentLength != want || body.Message == "" {
 		t.Fatalf("416 body = %+v, want content_length %d and a message", body, want)
+	}
+}
+
+func TestResponseSignatureVerifiersAgreeWithTheSigners(t *testing.T) {
+	secret := []byte("s")
+	body := []byte(`{"ok":true}`)
+	sig := SignResponse("POST", "/v1/provider/execute", "2026-01-01T00:00:00Z", 200, body, secret)
+	if !VerifyResponseSignature("POST", "/v1/provider/execute", "2026-01-01T00:00:00Z", 200, body, sig, secret) {
+		t.Fatal("a response signed with SignResponse must verify")
+	}
+	if VerifyResponseSignature("POST", "/v1/provider/execute", "2026-01-01T00:00:00Z", 500, body, sig, secret) {
+		t.Fatal("the status code is signed; a different one must not verify")
 	}
 }
