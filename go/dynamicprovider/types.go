@@ -1,6 +1,8 @@
 package dynamicprovider
 
 import (
+	"slices"
+
 	"github.com/mark3labs/mcp-go/mcp"
 )
 
@@ -144,6 +146,12 @@ type ProviderActionPolicy struct {
 	PreviewFields        []ApprovalPreviewField     `json:"preview_fields,omitempty"`
 	MaxApprovalLifecycle ApprovalLifecycle          `json:"max_approval_lifecycle,omitempty"`
 	ApprovalScopeFields  []string                   `json:"approval_scope_fields,omitempty"`
+}
+
+// HasScope reports whether the input may be set at the given scope. An input
+// that declares none may be set at every scope.
+func (i BindingInputSchema) HasScope(scope BindingScope) bool {
+	return len(i.Scopes) == 0 || slices.Contains(i.Scopes, scope)
 }
 
 type BindingSchema struct {

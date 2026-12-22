@@ -125,3 +125,30 @@ func TestContextOAuthParam(t *testing.T) {
 		t.Fatalf("empty context = %q, want empty", got)
 	}
 }
+
+func TestHasScopeDefaultsToEveryScope(t *testing.T) {
+	var any BindingInputSchema
+	if !any.HasScope(BindingScopeRole) || !any.HasScope(BindingScopeTenant) {
+		t.Fatal("an input that declares no scopes may be set at every scope")
+	}
+	tenantOnly := BindingInputSchema{Scopes: []BindingScope{BindingScopeTenant}}
+	if tenantOnly.HasScope(BindingScopeRole) || !tenantOnly.HasScope(BindingScopeTenant) {
+		t.Fatal("a declared scope list limits where the input may be set")
+	}
+}
+
+func TestOAuthInputsAndNegativeTTL(t *testing.T) {
+	schema := &BindingSchema{Inputs: []BindingInputSchema{
+		{Name: "id", Source: "setting"},
+		{Name: "tok", Source: InputSourceOAuth, Type: BindingTypeSecret, OAuth: &ProviderOAuthConfig{
+			AuthorizationEndpoint: "https://a.example/auth", TokenEndpoint: "https://a.example/tok",
+			ClientIDInput: "id", RefreshTokenTTLSeconds: -1,
+		}},
+	}}
+	if got := schema.OAuthInputs(); len(got) != 1 || got[0].Name != "tok" {
+		t.Fatalf("OAuthInputs = %v", got)
+	}
+	if err := schema.ValidateOAuth(); err == nil {
+		t.Fatal("a negative refresh_token_ttl_seconds must be refused")
+	}
+}
