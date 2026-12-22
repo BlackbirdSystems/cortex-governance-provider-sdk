@@ -1,8 +1,9 @@
-package dynamicprovider
+package provider
 
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -10,9 +11,40 @@ import (
 	"time"
 )
 
+func offsetPastEnd(offset, length int64) string {
+	return fmt.Sprintf("offset %d is past the end of the content (%d bytes)", offset, length)
+}
+
+var errOffsetPastEnd = errors.New("offset is past the end of the content")
+
+// skipToOffset positions stream at offset so a StreamDownload callback never
+// has to know about offsets: a stream that can seek is sought, any other is read
+// past the skipped bytes. It returns the content's length when it learned it,
+// and errOffsetPastEnd when the content is shorter than offset.
+func skipToOffset(stream io.Reader, offset int64) (int64, error) {
+	if seeker, ok := stream.(io.Seeker); ok {
+		end, err := seeker.Seek(0, io.SeekEnd)
+		if err != nil {
+			return 0, err
+		}
+		if offset > end {
+			return end, errOffsetPastEnd
+		}
+		_, err = seeker.Seek(offset, io.SeekStart)
+		return end, err
+	}
+	skipped, err := io.CopyN(io.Discard, stream, offset)
+	if errors.Is(err, io.EOF) {
+		return skipped, errOffsetPastEnd
+	}
+	return 0, err
+}
+
 func (s *Server) wrapStreamDownload(w http.ResponseWriter, r *http.Request) {
 	var input FetchDownloadInput
 	s.mustDecode(w, r, &input)
+	offset := input.Offset
+	input.Offset = 0
 
 	slog.Info("Dynamic provider receiving stream-download request",
 		slog.String("provider", s.Meta.Name),
@@ -49,6 +81,24 @@ func (s *Server) wrapStreamDownload(w http.ResponseWriter, r *http.Request) {
 		slog.Int64("expected_size", size),
 	)
 
+	if offset > 0 {
+		slog.Info("Dynamic provider applying download offset to stream-download response",
+			slog.String("provider", s.Meta.Name),
+			slog.String("resource_id", input.Download.ResourceID),
+			slog.Int64("offset", offset),
+		)
+		switch length, err := skipToOffset(stream, offset); {
+		case errors.Is(err, errOffsetPastEnd):
+			s.writeRangeNotSatisfiable(w, r, offset, length)
+			return
+		case err != nil:
+			s.writeError(w, r, http.StatusBadGateway, fmt.Sprintf("apply offset: %v", err))
+			return
+		}
+		if size > offset {
+			size -= offset
+		}
+	}
 	if filename != "" {
 		w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", filename))
 	}

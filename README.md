@@ -46,6 +46,25 @@ Both examples are intentionally thin and only implement provider-specific behavi
 - multi-attribute binding envelopes
 - binding schema declaration for admin discovery
 
+## Positioned and ranged downloads
+
+A delegated governed download URL accepts `&pos=<byte offset>` and standard HTTP
+`Range` requests; the host answers `Range` from the content, counted from `pos`.
+
+The host passes `pos` to the provider as `offset`, a plain request param on both
+`fetch-download` and `stream-download`. The SDK applies it for every provider:
+`fetch-download` returns the content from the offset, and `stream-download` seeks
+(when the stream is an `io.Seeker`) or reads past the skipped bytes. A provider's
+`FetchDownload` / `StreamDownload` callback always sees an offset of 0 and returns
+the whole content, so there is nothing to implement. An offset equal to the
+length is an empty tail; one past it is a 416 whose signed JSON body carries
+`message` and `content_length`, so the host can answer with
+`Content-Range: bytes */<length>`.
+
+The SDK declares this in its meta (`download_offset`). A provider built on an
+older SDK does not, so the host asks it for the whole content and drops the
+leading bytes itself, which gives the same result.
+
 ## Approval card context
 
 When one of a provider's actions needs the user's approval, the card shows the
@@ -62,12 +81,12 @@ Go:
 
 ```go
 Callbacks{
-	ApprovalPreview: func(in dynamicprovider.ApprovalPreviewInput) (dynamicprovider.ApprovalPreviewOutput, error) {
+	ApprovalPreview: func(in provider.ApprovalPreviewInput) (provider.ApprovalPreviewOutput, error) {
 		original, err := fetchMessage(in.Context, in.Request.Params["message_id"])
 		if err != nil {
-			return dynamicprovider.ApprovalPreviewOutput{}, err // logged by the host; card shows the ID
+			return provider.ApprovalPreviewOutput{}, err // logged by the host; card shows the ID
 		}
-		return dynamicprovider.ApprovalPreviewOutput{Rows: []dynamicprovider.ApprovalPreviewRow{
+		return provider.ApprovalPreviewOutput{Rows: []provider.ApprovalPreviewRow{
 			{Label: "Replying to " + original.Sender, Value: original.Text, Replaces: "/params/message_id"},
 		}}, nil
 	},
@@ -109,10 +128,10 @@ so each tenant uses its own OAuth app. The `oauth` block points at them by name.
 Go:
 
 ```go
-schema := &dynamicprovider.BindingSchema{Inputs: []dynamicprovider.BindingInputSchema{
+schema := &provider.BindingSchema{Inputs: []provider.BindingInputSchema{
 	{Name: "client_id", Source: "settings", Label: "Client ID", Required: true},
-	{Name: "client_secret", Source: "settings", Type: dynamicprovider.BindingTypeSecret},
-	dynamicprovider.OAuthSecretInput("access_token", "QuickBooks", "Connect your company", dynamicprovider.ProviderOAuthConfig{
+	{Name: "client_secret", Source: "settings", Type: provider.BindingTypeSecret},
+	provider.OAuthSecretInput("access_token", "QuickBooks", "Connect your company", provider.ProviderOAuthConfig{
 		AuthorizationEndpoint: "https://appcenter.intuit.com/connect/oauth2",
 		TokenEndpoint:         "https://oauth.platform.intuit.com/oauth2/v1/tokens/bearer",
 		Scopes:                "com.intuit.quickbooks.accounting",

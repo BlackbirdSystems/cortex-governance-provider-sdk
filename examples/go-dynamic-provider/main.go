@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/blackbirdsystems/cortex-governance-provider-sdk/go/dynamicprovider"
+	"github.com/blackbirdsystems/cortex-governance-provider-sdk/go/provider"
 	"github.com/mark3labs/mcp-go/mcp"
 )
 
@@ -22,19 +22,19 @@ func main() {
 	socketPath := flag.String("socket", "/var/run/cortex-governance/providers/example/provider.sock", "Unix socket path")
 	flag.Parse()
 
-	secret, err := dynamicprovider.SecretFromEnv()
+	secret, err := provider.SecretFromEnv()
 	if err != nil {
 		log.Fatalf("dynamic provider secret: %v", err)
 	}
 
-	server := dynamicprovider.NewServer(
-		dynamicprovider.Meta{
+	server := provider.NewServer(
+		provider.Meta{
 			Name:            providerName,
-			ProtocolVersion: dynamicprovider.ProtocolVersion,
+			ProtocolVersion: provider.ProtocolVersion,
 			DisplayName:     providerDisplayName,
 			Description:     providerDescription,
-			BindingSchema: &dynamicprovider.BindingSchema{
-				Inputs: []dynamicprovider.BindingInputSchema{
+			BindingSchema: &provider.BindingSchema{
+				Inputs: []provider.BindingInputSchema{
 					{
 						Name:         "example_api_enabled",
 						Source:       "settings",
@@ -67,7 +67,7 @@ func main() {
 			},
 		},
 		secret,
-		dynamicprovider.Callbacks{
+		provider.Callbacks{
 			Tools:           tools,
 			MapRequest:      mapRequest,
 			ResolveResource: resolveResource,
@@ -99,9 +99,9 @@ func tools() []mcp.Tool {
 	}
 }
 
-func mapRequest(input dynamicprovider.MapRequestInput) (dynamicprovider.MapRequestOutput, error) {
-	return dynamicprovider.MapRequestOutput{
-		Request: &dynamicprovider.Request{
+func mapRequest(input provider.MapRequestInput) (provider.MapRequestOutput, error) {
+	return provider.MapRequestOutput{
+		Request: &provider.Request{
 			Provider:   providerName,
 			Action:     actionForTool(input.ToolName),
 			ResourceID: "example-resource",
@@ -110,9 +110,9 @@ func mapRequest(input dynamicprovider.MapRequestInput) (dynamicprovider.MapReque
 	}, nil
 }
 
-func resolveResource(input dynamicprovider.ResolveResourceInput) (dynamicprovider.ResolveResourceOutput, error) {
-	return dynamicprovider.ResolveResourceOutput{
-		Resource: &dynamicprovider.ProtectedResource{
+func resolveResource(input provider.ResolveResourceInput) (provider.ResolveResourceOutput, error) {
+	return provider.ResolveResourceOutput{
+		Resource: &provider.ProtectedResource{
 			Provider:     providerName,
 			ResourceType: "echo_resource",
 			ResourceID:   input.Request.ResourceID,
@@ -120,14 +120,14 @@ func resolveResource(input dynamicprovider.ResolveResourceInput) (dynamicprovide
 	}, nil
 }
 
-func mapScope(input dynamicprovider.MapScopeInput) (dynamicprovider.MapScopeOutput, error) {
-	return dynamicprovider.MapScopeOutput{Scope: "invoke_" + input.Action}, nil
+func mapScope(input provider.MapScopeInput) (provider.MapScopeOutput, error) {
+	return provider.MapScopeOutput{Scope: "invoke_" + input.Action}, nil
 }
 
-func execute(input dynamicprovider.ExecuteInput) (map[string]any, error) {
+func execute(input provider.ExecuteInput) (map[string]any, error) {
 	if input.Request.Action == "get_echo_download" {
 		return map[string]any{
-			"delegated_download": dynamicprovider.DelegatedDownload{
+			"delegated_download": provider.DelegatedDownload{
 				ResourceID:       "example-echo-download",
 				Filename:         "example-echo.txt",
 				ContentType:      "text/plain; charset=utf-8",
@@ -153,14 +153,14 @@ func execute(input dynamicprovider.ExecuteInput) (map[string]any, error) {
 	return response, nil
 }
 
-func parseSettings(input dynamicprovider.ParseSettingsInput) (dynamicprovider.ParseSettingsOutput, error) {
+func parseSettings(input provider.ParseSettingsInput) (provider.ParseSettingsOutput, error) {
 	sig, ok := input.Settings["example_api_sig"].(string)
 	if !ok || strings.TrimSpace(sig) == "" {
-		return dynamicprovider.ParseSettingsOutput{}, fmt.Errorf("unauthorized settings: example_api_sig is required")
+		return provider.ParseSettingsOutput{}, fmt.Errorf("unauthorized settings: example_api_sig is required")
 	}
 
-	return dynamicprovider.ParseSettingsOutput{
-		Grants: []dynamicprovider.CapabilityGrant{
+	return provider.ParseSettingsOutput{
+		Grants: []provider.CapabilityGrant{
 			{
 				TenantID:     input.TenantID,
 				Provider:     providerName,
@@ -173,7 +173,7 @@ func parseSettings(input dynamicprovider.ParseSettingsInput) (dynamicprovider.Pa
 	}, nil
 }
 
-func computeBinding(input dynamicprovider.ComputeBindingInput) (dynamicprovider.ComputeBindingOutput, error) {
+func computeBinding(input provider.ComputeBindingInput) (provider.ComputeBindingOutput, error) {
 	bindingAttributes := map[string]string{}
 	for key, value := range input.Params {
 		if key == "tenant_id" || strings.HasSuffix(key, "_sig") {
@@ -183,30 +183,30 @@ func computeBinding(input dynamicprovider.ComputeBindingInput) (dynamicprovider.
 	}
 
 	if len(bindingAttributes) > 1 {
-		envelope := &dynamicprovider.BindingEnvelope{Bindings: map[string]dynamicprovider.BindingAttribute{}}
+		envelope := &provider.BindingEnvelope{Bindings: map[string]provider.BindingAttribute{}}
 		for key, value := range bindingAttributes {
 			// No HMAC signature is generated by the provider anymore; signatures are managed by the host.
-			envelope.Bindings[key] = dynamicprovider.BindingAttribute{
+			envelope.Bindings[key] = provider.BindingAttribute{
 				Value: value,
 			}
 		}
-		return dynamicprovider.ComputeBindingOutput{Envelope: envelope}, nil
+		return provider.ComputeBindingOutput{Envelope: envelope}, nil
 	}
 
 	binding := map[string]string{}
 	for k, v := range bindingAttributes {
 		binding[k] = v
 	}
-	return dynamicprovider.ComputeBindingOutput{Binding: binding}, nil
+	return provider.ComputeBindingOutput{Binding: binding}, nil
 }
 
-func isAvailable(input dynamicprovider.IsAvailableInput) (bool, error) {
+func isAvailable(input provider.IsAvailableInput) (bool, error) {
 	return true, nil
 }
 
-func fetchDownload(input dynamicprovider.FetchDownloadInput) (dynamicprovider.FetchDownloadOutput, error) {
+func fetchDownload(input provider.FetchDownloadInput) (provider.FetchDownloadOutput, error) {
 	message, _ := input.Download.Params["message"].(string)
-	return dynamicprovider.FetchDownloadOutput{
+	return provider.FetchDownloadOutput{
 		ContentBase64: base64.StdEncoding.EncodeToString([]byte(message)),
 		ContentType:   "text/plain; charset=utf-8",
 		Filename:      "example-echo.txt",

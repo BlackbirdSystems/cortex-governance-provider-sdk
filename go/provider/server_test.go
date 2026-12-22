@@ -1,14 +1,16 @@
-package dynamicprovider
+package provider
 
 import (
 	"bytes"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -181,4 +183,116 @@ func TestWrapApprovalPreview(t *testing.T) {
 			t.Fatalf("status %d, want 400", rr.Code)
 		}
 	})
+}
+
+type seekableBody struct {
+	*strings.Reader
+}
+
+func (seekableBody) Close() error { return nil }
+
+const offsetTestContent = "0123456789abcdef"
+
+func postOffset(server *Server, handler http.HandlerFunc, path string, offset int) *http.Response {
+	body := `{"download":{"resource_id":"r"},"offset":` + strconv.Itoa(offset) + `}`
+	rr := httptest.NewRecorder()
+	handler(rr, httptest.NewRequest(http.MethodPost, path, strings.NewReader(body)))
+	return rr.Result()
+}
+
+func TestMetaTellsTheHostDownloadsHonourAnOffset(t *testing.T) {
+	server := NewServer(Meta{Name: "sample"}, []byte("test-secret"), Callbacks{})
+	rr := httptest.NewRecorder()
+	server.routes().ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/v1/provider/meta", nil))
+	var meta Meta
+	if err := json.Unmarshal(rr.Body.Bytes(), &meta); err != nil || !meta.DownloadOffset {
+		t.Fatalf("meta = %s (%v), want download_offset true", rr.Body.String(), err)
+	}
+}
+
+func TestFetchDownloadAppliesTheOffsetForEveryProvider(t *testing.T) {
+	var seen int64 = -1
+	server := NewServer(Meta{Name: "sample"}, []byte("test-secret"), Callbacks{
+		FetchDownload: func(in FetchDownloadInput) (FetchDownloadOutput, error) {
+			seen = in.Offset
+			return FetchDownloadOutput{ContentBase64: base64.StdEncoding.EncodeToString([]byte(offsetTestContent))}, nil
+		},
+	})
+	resp := postOffset(server, server.wrapFetchDownload, "/v1/provider/fetch-download", 10)
+	var out FetchDownloadOutput
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := base64.StdEncoding.DecodeString(out.ContentBase64)
+	if string(got) != "abcdef" || seen != 0 {
+		t.Fatalf("tail=%q, callback saw offset %d; the SDK should apply it and the callback should see 0", got, seen)
+	}
+	if resp := postOffset(server, server.wrapFetchDownload, "/v1/provider/fetch-download", 16); resp.StatusCode != http.StatusOK {
+		t.Fatalf("an offset at the end is an empty tail, got %d", resp.StatusCode)
+	}
+	past := postOffset(server, server.wrapFetchDownload, "/v1/provider/fetch-download", 17)
+	if past.StatusCode != http.StatusRequestedRangeNotSatisfiable {
+		t.Fatalf("an offset past the end should be 416, got %d", past.StatusCode)
+	}
+	assertRangeNotSatisfiableCarriesLength(t, past, int64(len(offsetTestContent)))
+}
+
+func TestStreamDownloadAppliesTheOffsetForEveryProvider(t *testing.T) {
+	for name, stream := range map[string]func() io.ReadCloser{
+		"plain stream":    func() io.ReadCloser { return io.NopCloser(strings.NewReader(offsetTestContent)) },
+		"seekable stream": func() io.ReadCloser { return seekableBody{strings.NewReader(offsetTestContent)} },
+	} {
+		server := NewServer(Meta{Name: "sample"}, []byte("test-secret"), Callbacks{
+			StreamDownload: func(in FetchDownloadInput) (io.ReadCloser, int64, string, string, error) {
+				if in.Offset != 0 {
+					t.Errorf("%s: the callback saw offset %d, want 0", name, in.Offset)
+				}
+				return stream(), 0, "out.txt", "text/plain", nil
+			},
+		})
+		resp := postOffset(server, server.wrapStreamDownload, "/v1/provider/stream-download", 10)
+		got, _ := io.ReadAll(resp.Body)
+		if resp.StatusCode != http.StatusOK || string(got) != "abcdef" {
+			t.Fatalf("%s: status=%d body=%q, want the tail from byte 10", name, resp.StatusCode, got)
+		}
+		digest := sha256.Sum256(got)
+		want := SignResponseDigest(http.MethodPost, "/v1/provider/stream-download", resp.Header.Get(DynamicProviderTimestampHeader), http.StatusOK, hex.EncodeToString(digest[:]), []byte("test-secret"))
+		if resp.Trailer.Get(DynamicProviderSignatureHeader) != want {
+			t.Fatalf("%s: the signature must cover the bytes actually sent", name)
+		}
+		if resp := postOffset(server, server.wrapStreamDownload, "/v1/provider/stream-download", 16); resp.StatusCode != http.StatusOK {
+			t.Fatalf("%s: an offset at the end is an empty tail, got %d", name, resp.StatusCode)
+		}
+		past := postOffset(server, server.wrapStreamDownload, "/v1/provider/stream-download", 17)
+		if past.StatusCode != http.StatusRequestedRangeNotSatisfiable {
+			t.Fatalf("%s: an offset past the end should be 416, got %d", name, past.StatusCode)
+		}
+		assertRangeNotSatisfiableCarriesLength(t, past, int64(len(offsetTestContent)))
+	}
+}
+
+// assertRangeNotSatisfiableCarriesLength checks that a 416 reports how long the
+// content is, in its body, which the response signature covers.
+func assertRangeNotSatisfiableCarriesLength(t *testing.T, resp *http.Response, want int64) {
+	t.Helper()
+	defer resp.Body.Close()
+	var body RangeNotSatisfiableBody
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		t.Fatalf("a 416 should carry a JSON body: %v", err)
+	}
+	if body.ContentLength != want || body.Message == "" {
+		t.Fatalf("416 body = %+v, want content_length %d and a message", body, want)
+	}
+}
+
+func TestResponseSignatureVerifiersAgreeWithTheSigners(t *testing.T) {
+	secret := []byte("s")
+	body := []byte(`{"ok":true}`)
+	sig := SignResponse("POST", "/v1/provider/execute", "2026-01-01T00:00:00Z", 200, body, secret)
+	if !VerifyResponseSignature("POST", "/v1/provider/execute", "2026-01-01T00:00:00Z", 200, body, sig, secret) {
+		t.Fatal("a response signed with SignResponse must verify")
+	}
+	if VerifyResponseSignature("POST", "/v1/provider/execute", "2026-01-01T00:00:00Z", 500, body, sig, secret) {
+		t.Fatal("the status code is signed; a different one must not verify")
+	}
 }
