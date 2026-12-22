@@ -1,5 +1,7 @@
 package client
 
+import "github.com/blackbirdsystems/cortex-governance-provider-sdk/go/provider"
+
 // ApprovalStatus is where an approval is in its life, as the kernel reports it.
 type ApprovalStatus string
 
@@ -92,4 +94,18 @@ type Withheld struct {
 	// Tools are the names the provider would offer, so a caller can tell which
 	// provider a tool it asked for belongs to.
 	Tools []string `json:"tools,omitempty"`
+}
+
+// PickerInput is the request body a caller sends the kernel to list or validate
+// the choices of a picker-backed binding input. The kernel adds the caller's own
+// context before forwarding it to the provider (provider.PickerInput).
+type PickerInput struct {
+	Operation      provider.PickerOperation `json:"operation"`
+	InputName      string                   `json:"input_name"`
+	TargetTenantID string                   `json:"target_tenant_id,omitempty"`
+	Dependencies   map[string]string        `json:"dependencies,omitempty"`
+	Query          string                   `json:"query,omitempty"`
+	Cursor         string                   `json:"cursor,omitempty"`
+	Limit          int                      `json:"limit,omitempty"`
+	SelectedValues []string                 `json:"selected_values,omitempty"`
 }
