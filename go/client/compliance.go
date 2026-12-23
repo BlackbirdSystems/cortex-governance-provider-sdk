@@ -34,6 +34,9 @@ type ComplianceScanRequest struct {
 	ToolName  string `json:"tool_name,omitempty"`
 	AgentID   string `json:"agent_id,omitempty"`
 	SessionID string `json:"session_id,omitempty"`
+	// RequestID correlates the scan with the chat or task request that
+	// produced the text. It is a log and audit key, not an identity.
+	RequestID string `json:"request_id,omitempty"`
 	// Payload is the text, or any JSON value the kernel scans as text.
 	Payload any `json:"payload"`
 }
