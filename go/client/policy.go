@@ -1,6 +1,6 @@
 package client
 
-import "github.com/blackbirdsystems/cortex-governance-provider-sdk/go/provider"
+import "github.com/blackbirdsystems/cortex-governance-sdk/go/provider"
 
 // ProviderBinding is a tenant's binding to one provider: whether it is enabled,
 // a reference to its credentials (never the credentials), and the grants and

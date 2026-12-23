@@ -1,4 +1,4 @@
-module github.com/blackbirdsystems/cortex-governance-provider-sdk
+module github.com/blackbirdsystems/cortex-governance-sdk
 
 go 1.25.5
 

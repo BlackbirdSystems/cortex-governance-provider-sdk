@@ -1,6 +1,6 @@
 package client
 
-import "github.com/blackbirdsystems/cortex-governance-provider-sdk/go/provider"
+import "github.com/blackbirdsystems/cortex-governance-sdk/go/provider"
 
 // ApprovalStatus is where an approval is in its life, as the kernel reports it.
 type ApprovalStatus string

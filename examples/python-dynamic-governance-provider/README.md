@@ -31,7 +31,7 @@ It also demonstrates resource-scoped grant synthesis in `parse-settings`:
 ## Install
 
 ```bash
-cd cortex-governance-provider-sdk
+cd cortex-governance-sdk
 python3 -m venv .venv-dynamic-provider
 . .venv-dynamic-provider/bin/activate
 pip install -r examples/python-dynamic-governance-provider/requirements.txt
@@ -53,7 +53,7 @@ export GOVERNANCE_DYNAMIC_PROVIDER_SECRET=replace-me
 ## Run Locally
 
 ```bash
-cd cortex-governance-provider-sdk
+cd cortex-governance-sdk
 source .venv-dynamic-provider/bin/activate
 python3 examples/python-dynamic-governance-provider/provider.py \
   --socket /var/run/cortex-governance/providers/example-python/provider.sock
