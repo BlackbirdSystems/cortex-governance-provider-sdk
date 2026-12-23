@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/blackbirdsystems/cortex-governance-provider-sdk/go/provider"
+	"github.com/blackbirdsystems/cortex-governance-sdk/go/provider"
 	"github.com/mark3labs/mcp-go/mcp"
 )
 

@@ -1,6 +1,6 @@
 package dynamicprovider
 
-import "github.com/blackbirdsystems/cortex-governance-provider-sdk/go/provider"
+import "github.com/blackbirdsystems/cortex-governance-sdk/go/provider"
 
 // Everything here is the package provider under its old name, so existing
 // providers keep compiling. Add nothing: new code belongs in provider.

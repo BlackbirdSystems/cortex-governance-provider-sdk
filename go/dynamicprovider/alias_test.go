@@ -3,8 +3,8 @@ package dynamicprovider_test
 import (
 	"testing"
 
-	"github.com/blackbirdsystems/cortex-governance-provider-sdk/go/dynamicprovider"
-	"github.com/blackbirdsystems/cortex-governance-provider-sdk/go/provider"
+	"github.com/blackbirdsystems/cortex-governance-sdk/go/dynamicprovider"
+	"github.com/blackbirdsystems/cortex-governance-sdk/go/provider"
 )
 
 // A provider written against the old package name must keep compiling and

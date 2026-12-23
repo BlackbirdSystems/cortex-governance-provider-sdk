@@ -7,6 +7,6 @@ It uses the reusable SDK runtime in `go/provider`, so the example only contains 
 ## Run
 
 ```bash
-cd cortex-governance-provider-sdk
+cd cortex-governance-sdk
 go run ./examples/go-dynamic-provider -socket /var/run/cortex-governance/providers/example/provider.sock
 ```
